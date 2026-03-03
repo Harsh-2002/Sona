@@ -1,8 +1,8 @@
 # Sona - Audio Transcription Tool (CLI)
 
-Turn audio files and YouTube videos into text with just a few commands. Sona uses AssemblyAI's speech recognition to give you accurate transcripts quickly and easily.
+Turn audio files and YouTube videos into text with just a few commands. Sona uses local transcription engines (whisper.cpp and NVIDIA Parakeet via sherpa-onnx) — fully offline, no API keys required.
 
-## 🚀 Quick Install
+## Quick Install
 
 ### Homebrew Installation (Recommended for macOS/Linux)
 
@@ -19,8 +19,6 @@ brew install sona
 ```bash
 brew upgrade sona
 ```
-
-
 
 ### One-liner Installation (Alternative)
 
@@ -56,12 +54,12 @@ sudo ./install.sh --uninstall
 
 The uninstaller will:
 - Remove the Sona binary
-- Ask if you want to remove auto-installed dependencies (yt-dlp, FFmpeg)
-- Clean up configuration files
+- Ask if you want to remove auto-installed dependencies (yt-dlp, FFmpeg, whisper-cli, sherpa-onnx-offline)
+- Clean up configuration files and models
 
 **Note**: The installer requires root privileges to install Sona system-wide in `/usr/local/bin/`, making it accessible from anywhere on your system.
 
-## 📥 Direct Downloads
+## Direct Downloads
 
 If you prefer to download manually, here are the direct links for each platform:
 
@@ -77,42 +75,45 @@ If you prefer to download manually, here are the direct links for each platform:
 - **AMD64**: [sona-windows-amd64.exe](https://s3.ctl.qzz.io/artifact/sona/sona-windows-amd64.exe)
 - **ARM64**: [sona-windows-arm64.exe](https://s3.ctl.qzz.io/artifact/sona/sona-windows-arm64.exe)
 
-## ✨ What Sona Does
+## What Sona Does
 
 - **Audio Files** - Convert any audio file (MP3, WAV, M4A, etc.) to text
 - **YouTube Videos** - Download and transcribe YouTube videos automatically
-- **Smart AI** - Uses the latest speech recognition models for best accuracy
-- **Easy Setup** - Simple configuration with your API key
+- **Fully Offline** - Transcription runs locally via whisper.cpp or sherpa-onnx, no internet needed
+- **No API Keys** - Everything works out of the box after setup
+- **Multiple Engines** - Whisper and NVIDIA Parakeet models for speed/accuracy tradeoffs
 - **Flexible Output** - Save transcripts wherever you want with smart naming
-- **Secure** - Your API keys are encrypted and safe
 - **Interactive** - Step-by-step guidance when you need it
 
-## 🔧 What You Need
+## What You Need
 
-- **AssemblyAI API Key** - Get one at [assemblyai.com](https://assemblyai.com)
-- **Internet Connection** - For API calls and YouTube downloads
-- **Storage Space** - For temporary audio files and transcripts
+- **Storage Space** - For whisper models (~75MB to ~3GB depending on model) and transcripts
+- **C Compiler** (Linux/macOS) - Required to build whisper.cpp (`gcc`, `clang`, or `cc`)
+- **Internet Connection** - Only needed for YouTube downloads and initial setup
 
-The installer automatically handles dependencies like `yt-dlp` and `FFmpeg` for you. After installation, run `sona install` to set up the required dependencies for your platform.
+The installer automatically handles dependencies like `yt-dlp`, `FFmpeg`, `whisper-cli`, and `sherpa-onnx-offline` for you. After installation, run `sona install` to set up everything for your platform.
 
-## 🏗️ How Sona Works
+## How Sona Works
 
 Sona is built with Go and uses these main parts:
 
 - **CLI Interface** - Easy commands for transcription
 - **YouTube Downloader** - Gets audio from YouTube videos
-- **Audio Converter** - Changes audio to the right format
-- **AssemblyAI Client** - Sends audio to AI for transcription
-- **Configuration Manager** - Keeps your settings safe
+- **Audio Converter** - Converts audio to 16kHz mono WAV for transcription engines
+- **whisper.cpp Engine** - Local speech-to-text transcription (Whisper models)
+- **sherpa-onnx Engine** - NVIDIA Parakeet models for high-accuracy transcription
+- **Model Manager** - Download and manage transcription models
+- **Configuration Manager** - Keeps your settings organized
 
-## 🚀 How Sona is Built
+## Built With
 
 - **Go 1.24+** - Fast, reliable programming language
 - **Cobra** - Professional command-line interface
 - **Viper** - Smart configuration management
-- **AssemblyAI API** - Industry-leading speech recognition
+- **whisper.cpp** - High-performance local speech recognition
+- **sherpa-onnx** - NVIDIA Parakeet model inference
 
-## 🔨 Building from Source
+## Building from Source
 
 If you want to build Sona yourself:
 
@@ -122,7 +123,17 @@ cd Sona
 go build -o sona cmd/sona/main.go
 ```
 
-## 📖 How to Use Sona
+## How to Use Sona
+
+### Setup
+
+After installing sona, run the setup command to install all dependencies and the default model:
+
+```bash
+sona install
+```
+
+This will install yt-dlp, FFmpeg, whisper-cli, sherpa-onnx-offline, and download the default `small` model.
 
 ### Basic Commands
 
@@ -136,81 +147,112 @@ sona transcribe audio.mp3
 sona transcribe https://youtube.com/watch?v=VIDEO_ID
 ```
 
+**Use a specific model:**
+```bash
+sona transcribe audio.mp3 --model large
+```
+
 **Start interactive mode:**
 ```bash
 sona interactive
 ```
 
-**Install dependencies:**
+**Check system status:**
 ```bash
-sona install
+sona status
 ```
 
-**Manage your settings:**
+### Model Management
+
+**Download a model:**
 ```bash
-sona config
+sona model download small
+```
+
+**List available/downloaded models:**
+```bash
+sona model list
+```
+
+**Remove a model:**
+```bash
+sona model remove large
 ```
 
 ### Command Options
 
 - `--output` - Save transcript to specific file
-- `--model` - Choose AI model (default: best)
-- `--language` - Set audio language (auto-detected by default)
+- `--model` - Choose model (tiny, base, small, medium, large, turbo, parakeet-0.6b-v2, parakeet-0.6b-v3)
 
-## 🤖 AI Models
+## Transcription Models
 
-Sona uses AssemblyAI's latest models:
+Sona supports two transcription engines with multiple models:
 
-- **Best** - Highest accuracy (default)
-- **Nano** - Fastest processing
-- **Base** - Balanced speed and accuracy
+### Whisper Models (whisper.cpp)
 
-## 📁 Where Transcripts Go
+Supports **99 languages**. Powered by OpenAI's Whisper via whisper.cpp.
+
+| Model  | Params | Size   | Speed    | WER     | Best For |
+|--------|--------|--------|----------|---------|----------|
+| tiny   | 39M    | ~75MB  | Fastest  | ~7.6%   | Quick drafts, weak hardware |
+| base   | 74M    | ~142MB | Fast     | ~5.0%   | Light transcription |
+| small  | 244M   | ~466MB | Balanced | ~3.4%   | General use (default) |
+| medium | 769M   | ~1.5GB | Slower   | ~2.9%   | Professional quality |
+| large  | 1.5B   | ~3GB   | Slowest  | ~2.4%   | Maximum accuracy |
+| turbo  | 809M   | ~1.6GB | Fast     | ~2.5%   | Best speed/accuracy ratio |
+
+### Parakeet Models (NVIDIA, via sherpa-onnx)
+
+Powered by NVIDIA's NeMo framework. Faster inference than Whisper on CPU, with competitive accuracy. Uses Token-and-Duration Transducer (TDT) architecture.
+
+| Model            | Params | Size   | WER (HF avg) | Languages            |
+|------------------|--------|--------|--------------|----------------------|
+| parakeet-0.6b-v2 | 600M   | ~630MB | ~6.0%        | English (with punctuation) |
+| parakeet-0.6b-v3 | 600M   | ~630MB | ~6.3%        | 25 European languages |
+
+**WER** = Word Error Rate on HuggingFace Open ASR Leaderboard (lower is better). Note: Whisper and Parakeet WER numbers are measured on different benchmark mixes, so direct comparison requires care. Parakeet v2 beats Whisper large-v3 on English-specific benchmarks (e.g., LibriSpeech clean: 1.92% vs 2.01%).
+
+The default model is `small` (Whisper), which offers a good balance of speed and accuracy.
+
+## Where Transcripts Go
 
 By default, transcripts are saved to:
-- **Current directory** - `./transcript.txt`
+- **`~/sona/`** - Default output directory
 - **Custom path** - Use `--output` flag
-- **Smart naming** - Based on original filename
+- **Smart naming** - Based on original filename with date
 
-## ⚙️ Settings
+## Settings
 
 Sona stores your settings in `~/.sona/config.toml`:
 
-- **API Key** - Your AssemblyAI access key
-- **Default Model** - Preferred AI model
+- **Default Model** - Preferred transcription model
 - **Output Directory** - Where to save transcripts
-- **Language** - Default audio language
 
-## 🔒 Keeping Your Data Safe
+Models are stored in `~/.sona/models/`.
 
-- **API Keys** - Encrypted with AES-256-GCM
-- **Local Storage** - Files stay on your device
-- **No Data Collection** - Sona doesn't track your usage
-- **Secure API** - HTTPS for all communications
-
-## 🚨 When Things Go Wrong
+## When Things Go Wrong
 
 ### Common Problems
 
-**"API key not found"**
-- Run `sona config` to set your key
-- Check environment variable `ASSEMBLYAI_API_KEY`
+**"whisper-cli not found"**
+- Run `sona install` to build and install whisper-cli
+- Requires a C compiler (gcc/clang) on Linux/macOS
+
+**"model not downloaded"**
+- Run `sona model download <name>` to download the model
+- Run `sona model list` to see available models
 
 **"yt-dlp not found"**
 - Run `sona install` to install dependencies
-- Manual install: Dependencies must be installed using `sona install`
 
 **"FFmpeg not found"**
 - Run `sona install` to install dependencies
-- Manual install: Dependencies must be installed using `sona install`
 
 **"xz utility not found" or "failed to extract FFmpeg archive"**
 - Install xz-utils: `sudo apt-get install xz-utils` (Ubuntu/Debian) or `sudo yum install xz` (CentOS/RHEL)
-- This is required for extracting FFmpeg archives on some Linux distributions
 
 **"Permission denied"**
 - Run installer with `sudo ./install.sh`
-- For uninstall: `sudo ./install.sh --uninstall`
 - Check file permissions
 
 ### Debugging
@@ -222,7 +264,7 @@ cat ~/.sona/sona.log
 
 The log file contains detailed information about:
 - Dependency installation
-- YouTube downloads  
+- YouTube downloads
 - Audio processing
 - Transcription steps
 - Error details
@@ -250,16 +292,16 @@ brew upgrade sona
 sudo ./install.sh
 ```
 
-The installer automatically detects if you have an older version and updates it. No need for separate upgrade commands!
+The installer automatically detects if you have an older version and updates it.
 
 ### Getting Help
 
 - **Check logs** - Look for error messages
-- **Verify API key** - Test with `sona config`
-- **Check internet** - Ensure connectivity
+- **Run status** - `sona status` to check dependencies
+- **Check internet** - Ensure connectivity for YouTube downloads
 - **Update Sona** - Get the latest version
 
-## 🔄 Automated Builds
+## Automated Builds
 
 Sona automatically builds and uploads new binaries on every push to `main` or `master` branches. The GitHub Actions workflow:
 
@@ -268,18 +310,15 @@ Sona automatically builds and uploads new binaries on every push to `main` or `m
 - **No manual releases** - Everything happens automatically
 - **Always up-to-date** - Latest code = latest binaries
 
-**Note**: The `sona` folder in the MinIO bucket is created automatically if it doesn't exist.
+## What's Coming Next
 
-## 🚀 What's Coming Next
-
-- **More AI Models** - Additional speech recognition options like OpenAI Whispher
 - **Batch Processing** - Handle multiple files at once
 - **Export Formats** - JSON, SRT, VTT support
 - **Real-time Transcription** - Live audio processing
-- **Slack notifications** - Get notified when transcription completes
-- **Notion/Notion-like** - Export to note-taking apps
+- **Speaker Diarization** - Identify different speakers
+- **Translation** - Translate audio to English
 
-## 🤝 Want to Help?
+## Want to Help?
 
 Contributions are welcome! Here's how:
 
@@ -289,13 +328,15 @@ Contributions are welcome! Here's how:
 4. **Test thoroughly**
 5. **Submit a pull request**
 
-## 🙏 Thanks To
+## Thanks To
 
-- **AssemblyAI** - For amazing speech recognition
+- **whisper.cpp** - For high-performance local speech recognition
+- **sherpa-onnx** - For NVIDIA Parakeet model inference
+- **NVIDIA NeMo** - For the Parakeet TDT models
 - **Go Community** - For excellent tools and libraries
 - **Open Source** - For making this possible
 
-## ❓ Need Help?
+## Need Help?
 
 - **GitHub Issues** - Report bugs and request features
 - **Documentation** - Check this README first
@@ -303,4 +344,4 @@ Contributions are welcome! Here's how:
 
 ---
 
-**Made with ❤️ for easy audio transcription**
+**Made for easy, offline audio transcription**

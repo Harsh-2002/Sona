@@ -24,11 +24,8 @@ var InteractiveCmd = &cobra.Command{
 
 func runInteractiveMode(cmd *cobra.Command, args []string) {
 	fmt.Println("--------------------------------")
-	fmt.Println("❇️  Sona is your go-to tool for turning audio files or YouTube videos into text—fast, easy, and accurate.")
+	fmt.Println("Sona is your go-to tool for turning audio files or YouTube videos into text — fast, easy, and accurate.")
 	fmt.Println("--------------------------------")
-
-	// Check and set API key if needed
-	checkAndSetAPIKey()
 
 	// Get last used settings
 	lastSourceType := config.GetLastSourceType()
@@ -76,44 +73,6 @@ func runInteractiveMode(cmd *cobra.Command, args []string) {
 		fmt.Printf("Error: %v\n", err)
 		return
 	}
-}
-
-// checkAndSetAPIKey checks if API key is set and prompts user to set it if not
-func checkAndSetAPIKey() string {
-	apiKey := ""
-
-	// Try to get existing API key
-	apiKey = config.GetAPIKeyNoExit()
-
-	// If no API key, prompt user to enter one
-	if apiKey == "" {
-		fmt.Println("\nNo AssemblyAI API key found. You need an API key to use this tool.")
-		fmt.Println("You can get one for free at https://www.assemblyai.com/")
-
-		for {
-			fmt.Print("\nPlease enter your AssemblyAI API key: ")
-			scanner := bufio.NewScanner(os.Stdin)
-			scanner.Scan()
-			apiKey = strings.TrimSpace(scanner.Text())
-
-			if apiKey == "" {
-				fmt.Println("API key cannot be empty. Please try again.")
-				continue
-			}
-
-			// Save the API key
-			fmt.Print("Do you want to save this API key for future use? (y/n): ")
-			scanner.Scan()
-			if strings.ToLower(strings.TrimSpace(scanner.Text())) == "y" {
-				config.SaveAPIKey(apiKey)
-				fmt.Println("API key saved successfully")
-			}
-
-			break
-		}
-	}
-
-	return apiKey
 }
 
 // promptSourceType asks user to select source type
@@ -217,33 +176,49 @@ func promptOutputPath(lastOutputPath string) string {
 
 // promptSpeechModel asks user for speech model (optional)
 func promptSpeechModel(lastModel string) string {
-	fmt.Println("\nSelect speech model:")
-	fmt.Println("1. slam-1 (best accuracy)")
-	fmt.Println("2. best (good for most use cases)")
-	fmt.Println("3. nano (fastest, good for real-time)")
+	fmt.Println("\nSelect transcription model:")
+	fmt.Println("")
+	fmt.Println("  Whisper models (whisper.cpp — 99 languages):")
+	fmt.Println("  1. tiny              ~75MB   | Fastest  | ~7.6% WER | Quick drafts")
+	fmt.Println("  2. base              ~142MB  | Fast     | ~5.0% WER | Light transcription")
+	fmt.Println("  3. small             ~466MB  | Balanced | ~3.4% WER | General use (default)")
+	fmt.Println("  4. medium            ~1.5GB  | Slower   | ~2.9% WER | Professional quality")
+	fmt.Println("  5. large             ~3GB    | Slowest  | ~2.4% WER | Maximum accuracy")
+	fmt.Println("  6. turbo             ~1.6GB  | Fast     | ~2.5% WER | Best speed/accuracy")
+	fmt.Println("")
+	fmt.Println("  Parakeet models (NVIDIA — faster inference, high accuracy):")
+	fmt.Println("  7. parakeet-0.6b-v2  ~630MB  | Fast     | ~6.0% WER | English, with punctuation")
+	fmt.Println("  8. parakeet-0.6b-v3  ~630MB  | Fast     | ~6.3% WER | 25 European languages")
+
+	modelMap := map[string]string{
+		"1": "tiny",
+		"2": "base",
+		"3": "small",
+		"4": "medium",
+		"5": "large",
+		"6": "turbo",
+		"7": "parakeet-0.6b-v2",
+		"8": "parakeet-0.6b-v3",
+	}
 
 	// Determine default choice based on last used model
 	defaultChoice := ""
-	defaultModel := "slam-1"
+	defaultModel := "small"
 
-	switch lastModel {
-	case "slam-1":
-		defaultChoice = "1"
-		defaultModel = "slam-1"
-	case "best":
-		defaultChoice = "2"
-		defaultModel = "best"
-	case "nano":
-		defaultChoice = "3"
-		defaultModel = "nano"
+	for num, name := range modelMap {
+		if name == lastModel {
+			defaultChoice = num
+			defaultModel = name
+			break
+		}
 	}
 
 	// Show last used model if available
 	if defaultChoice != "" {
 		fmt.Printf("Last used: %s\n", lastModel)
-		fmt.Printf("\nEnter your choice (1-3, or press Enter for last used [%s]): ", defaultChoice)
+		fmt.Printf("\nEnter your choice (1-8, or press Enter for last used [%s]): ", defaultChoice)
 	} else {
-		fmt.Print("\nEnter your choice (1-3, or leave blank for default): ")
+		fmt.Print("\nEnter your choice (1-8, or leave blank for default [small]): ")
 	}
 
 	scanner := bufio.NewScanner(os.Stdin)
@@ -252,23 +227,15 @@ func promptSpeechModel(lastModel string) string {
 
 	// Use default if empty
 	if choice == "" {
-		if defaultChoice != "" {
-			return defaultModel
-		}
-		return "slam-1"
+		return defaultModel
 	}
 
-	switch choice {
-	case "1":
-		return "slam-1"
-	case "2":
-		return "best"
-	case "3":
-		return "nano"
-	default:
-		fmt.Println("Invalid choice. Using default model (slam-1).")
-		return "slam-1"
+	if model, ok := modelMap[choice]; ok {
+		return model
 	}
+
+	fmt.Println("Invalid choice. Using default model (small).")
+	return "small"
 }
 
 // confirmSettings shows a summary and asks user to confirm
